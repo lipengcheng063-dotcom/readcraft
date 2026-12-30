@@ -12,6 +12,7 @@ const BOOKS_DIR = path.join(DATA, 'books');
 const UPLOADS = path.join(ROOT, 'uploads');
 const PUBLIC = path.join(ROOT, 'public');
 const PARSER = path.join(ROOT, 'parser.py');
+const REQUIREMENTS = path.join(ROOT, 'requirements.txt');
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
 const MAX_BODY = 120 * 1024 * 1024; // 120MB
@@ -297,23 +298,42 @@ function downloadText(res, filename, content, mime = 'text/markdown; charset=utf
   res.end(buf);
 }
 
-function runParser(inputPath, outPath) {
-  const candidates = [process.env.PYTHON, 'python3', 'python'].filter(Boolean);
-  const attempt = i => new Promise((resolve, reject) => {
-    if (i >= candidates.length) return reject(new Error('未找到可用的 Python 解释器'));
-    execFile(candidates[i], [PARSER, inputPath, outPath], { maxBuffer: 4 * 1024 * 1024, timeout: 180000 }, (err, stdout, stderr) => {
-      if (err && (err.code === 'ENOENT' || err.code === 'EACCES')) return resolve(attempt(i + 1));
-      if (err) {
-        try {
-          const j = JSON.parse(stdout);
-          reject(new Error(j.error || stderr || '解析失败'));
-        } catch { reject(new Error(stderr || stdout || err.message)); }
-        return;
-      }
-      try { resolve(JSON.parse(stdout)); } catch { reject(new Error('解析器输出异常')); }
+function execPy(cmd, args, timeout = 180000) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { maxBuffer: 4 * 1024 * 1024, timeout }, (err, stdout, stderr) => {
+      if (err) return reject({ err, stdout, stderr });
+      resolve(stdout);
     });
   });
-  return attempt(0);
+}
+async function installParserDeps(python) {
+  try {
+    await execPy(python, ['-m', 'pip', 'install', '--quiet', '-r', REQUIREMENTS], 180000);
+    return true;
+  } catch { return false; }
+}
+async function runParser(inputPath, outPath) {
+  const candidates = [process.env.PYTHON, 'python3', 'python'].filter(Boolean);
+  let lastError = '未找到可用的 Python 解释器';
+  for (const python of candidates) {
+    for (let round = 0; round < 2; round++) {
+      try {
+        const stdout = await execPy(python, [PARSER, inputPath, outPath]);
+        try { return JSON.parse(stdout); } catch { throw new Error('解析器输出异常'); }
+      } catch (e) {
+        const message = (() => {
+          try { const j = JSON.parse(e.stdout); if (j && j.error) return j.error; } catch {}
+          return e.stderr || e.stdout || (e.err && e.err.message) || '解析失败';
+        })();
+        lastError = message;
+        const missingDep = /No module named|ModuleNotFoundError/i.test(message);
+        if (e.err && (e.err.code === 'ENOENT' || e.err.code === 'EACCES')) break;
+        if (missingDep && round === 0 && await installParserDeps(python)) continue;
+        break;
+      }
+    }
+  }
+  throw new Error(lastError);
 }
 
 // ---------------- 路由 ----------------
