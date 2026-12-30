@@ -13,7 +13,7 @@ const UPLOADS = path.join(ROOT, 'uploads');
 const PUBLIC = path.join(ROOT, 'public');
 const PARSER = path.join(ROOT, 'parser.py');
 const PORT = Number(process.env.PORT || 4173);
-const HOST = '127.0.0.1';
+const HOST = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
 const MAX_BODY = 120 * 1024 * 1024; // 120MB
 
 for (const d of [DATA, BOOKS_DIR, UPLOADS, PUBLIC]) fs.mkdirSync(d, { recursive: true });
@@ -298,8 +298,11 @@ function downloadText(res, filename, content, mime = 'text/markdown; charset=utf
 }
 
 function runParser(inputPath, outPath) {
-  return new Promise((resolve, reject) => {
-    execFile('python', [PARSER, inputPath, outPath], { maxBuffer: 4 * 1024 * 1024, timeout: 180000 }, (err, stdout, stderr) => {
+  const candidates = [process.env.PYTHON, 'python3', 'python'].filter(Boolean);
+  const attempt = i => new Promise((resolve, reject) => {
+    if (i >= candidates.length) return reject(new Error('未找到可用的 Python 解释器'));
+    execFile(candidates[i], [PARSER, inputPath, outPath], { maxBuffer: 4 * 1024 * 1024, timeout: 180000 }, (err, stdout, stderr) => {
+      if (err && (err.code === 'ENOENT' || err.code === 'EACCES')) return resolve(attempt(i + 1));
       if (err) {
         try {
           const j = JSON.parse(stdout);
@@ -310,6 +313,7 @@ function runParser(inputPath, outPath) {
       try { resolve(JSON.parse(stdout)); } catch { reject(new Error('解析器输出异常')); }
     });
   });
+  return attempt(0);
 }
 
 // ---------------- 路由 ----------------
