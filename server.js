@@ -13,6 +13,7 @@ const UPLOADS = path.join(ROOT, 'uploads');
 const PUBLIC = path.join(ROOT, 'public');
 const PARSER = path.join(ROOT, 'parser.py');
 const REQUIREMENTS = path.join(ROOT, 'requirements.txt');
+const PYDEPS = path.join(ROOT, 'pydeps');
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
 const MAX_BODY = 120 * 1024 * 1024; // 120MB
@@ -299,8 +300,12 @@ function downloadText(res, filename, content, mime = 'text/markdown; charset=utf
 }
 
 function execPy(cmd, args, timeout = 180000) {
+  const env = {
+    ...process.env,
+    PYTHONPATH: [PYDEPS, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
+  };
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { maxBuffer: 4 * 1024 * 1024, timeout }, (err, stdout, stderr) => {
+    execFile(cmd, args, { maxBuffer: 4 * 1024 * 1024, timeout, env }, (err, stdout, stderr) => {
       if (err) return reject({ err, stdout, stderr });
       resolve(stdout);
     });
@@ -308,7 +313,7 @@ function execPy(cmd, args, timeout = 180000) {
 }
 async function installParserDeps(python) {
   try {
-    await execPy(python, ['-m', 'pip', 'install', '--quiet', '-r', REQUIREMENTS], 180000);
+    await execPy(python, ['-m', 'pip', 'install', '--quiet', '--target', PYDEPS, '-r', REQUIREMENTS], 180000);
     return true;
   } catch { return false; }
 }
