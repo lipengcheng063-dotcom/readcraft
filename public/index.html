@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>读书工坊 · ReadCraft</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">读</div>
+        <div>
+          <div class="brand-name">读书工坊</div>
+          <div class="brand-sub">ReadCraft · 本地优先</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="shelf"><span class="ico">▤</span>书架</button>
+        <button class="nav-item" data-view="cards"><span class="ico">▦</span>读书卡片</button>
+        <button class="nav-item" data-view="progress"><span class="ico">◔</span>进度看板</button>
+        <button class="nav-item" data-view="notes"><span class="ico">✎</span>笔记与心得</button>
+        <button class="nav-item" data-view="settings"><span class="ico">⚙</span>设置</button>
+      </nav>
+
+      <div class="side-section-title">我的书库 <span id="bookCount">0</span></div>
+      <div class="shelf-list" id="shelfList"></div>
+
+      <div class="side-footer">
+        <button class="btn btn-primary btn-block" id="importBtn">＋ 导入书籍</button>
+        <div class="hint">支持 EPUB / MOBI / PDF</div>
+        <input type="file" id="fileInput" accept=".epub,.mobi,.pdf" hidden>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="viewTitle">书架</h1>
+          <p id="viewSubtitle" class="subtitle">导入书籍源文件，自动切分章节与知识点</p>
+        </div>
+        <div class="top-actions" id="topActions"></div>
+      </header>
+      <section class="view-root" id="viewRoot"></section>
+    </main>
+  </div>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
