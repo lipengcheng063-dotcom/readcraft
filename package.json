@@ -1,0 +1,12 @@
+{
+  "name": "readcraft",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本地优先的读书工作台：EPUB/MOBI/PDF 章节切分、知识点卡片、进度与读书笔记",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
